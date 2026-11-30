@@ -43,22 +43,20 @@ reset-disk: $(DISK)
 
 # The emulator's compiled code, built ahead of time: about a minute and 5 GB
 # of memory, once for a version of the module, of erlang_wasm and of OTP.
-# Without it the machine starts interpreted, 20 times slower, while
+# The script leaves a unit that still matches alone, and builds it again
+# after an upgrade of any of the three, which a file's date cannot tell.
+# Without a unit the machine starts interpreted, 20 times slower, while
 # erlang_wasm compiles in the background what it has run.
-unit: priv/pdp11.wasm.unit
-
-priv/pdp11.wasm.unit: priv/pdp11.wasm src/pdp11_beam.app.src
-	rebar3 compile
+unit: all
 	escript _build/default/lib/wasm/scripts/wasm-units.escript \
 	    _build/default/lib/pdp11_beam
-	touch $@
 
 # 2.11BSD's console in this terminal. Ctrl-] quits.
-run: all $(ROOT_DISK) priv/pdp11.wasm.unit
+run: unit $(ROOT_DISK)
 	erl -noshell -pa _build/default/lib/*/ebin -s pdp11_beam main
 
 # The console on a TCP port: socat -,raw,echo=0 TCP:127.0.0.1:2311
-tcp: all $(ROOT_DISK) priv/pdp11.wasm.unit
+tcp: unit $(ROOT_DISK)
 	erl -noshell -pa _build/default/lib/*/ebin -s pdp11_beam main_tcp
 
 shell: all
