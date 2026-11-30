@@ -69,17 +69,24 @@ guest halts. A node runs one machine at a time. The module docs of
 
 ## How long it takes
 
-The shell prompt comes about 20 s after launch, and `login:` about 15 s
-after Ctrl-D, on an Apple M4 Pro that was busy with other work. Reaching the
-shell prompt takes 24.6 million PDP-11 instructions, as it did on the real
-machine: 9.3 million for the boot program to read the kernel, 7.5 million
-for the kernel to start, 5 million for `init` to configure the devices. The
-machine runs about 1.5 million instructions a second here, against 70
-million for the same emulator built natively: every PDP-11 instruction is
-on the order of a hundred WebAssembly instructions, and the emulator keeps
-the whole CPU in memory, which erlang_wasm reaches through a function call
-for each read and write. 2.11BSD also sleeps for about 5 s on its way to the
-prompt, and in real time that is 5 s.
+On an Apple M5 Pro the shell prompt comes 16.5 to 17.3 s after launch, and
+the machine then runs about 2.1 million PDP-11 instructions a second, where
+the same emulator built natively runs 70 million. Where the time goes:
+
+- **Reaching the prompt takes 24.6 million PDP-11 instructions**, as it did
+  on the real machine: 9.3 million for the boot program to read the kernel,
+  7.5 million for the kernel to start, 5.4 million for `init` to configure
+  the devices, the rest for the shell.
+- **2.11BSD waits about 5 s of its own time** on the way, and in real time
+  that is 5 s.
+- **One PDP-11 instruction costs about half a microsecond.** It is on the
+  order of a hundred WebAssembly instructions, and the emulator keeps the
+  whole CPU (registers, flags, memory map) in WebAssembly memory. A profile
+  put 63% of the time in the compiled code and 28% in the calls erlang_wasm
+  makes for each read and write of that memory.
+
+[test/audit/PERF.md](test/audit/PERF.md) has the timeline, the profile and
+what each change so far was worth.
 
 ## Run the checks
 
@@ -112,8 +119,11 @@ instructions) takes:
 | interpreted | 375 s | 66,585 |
 | compiled in the background | 79.5 s | 314,202 |
 | compiled ahead of time | 29.5 s | 846,725 |
-| compiled ahead of time, 2 MiB heap floor | 15.8 s | 1,580,197 |
+| compiled ahead of time, as `make run` runs it | 11.9 s | 2,101,567 |
 
+The first three rows are one build, run in the calling process. The last
+adds a heap floor on the process that runs the machine, a CPU that does
+not count its cycles while it waits, and a memory that cannot grow.
 The same emulator built natively does it in 0.3 s.
 [test/audit/PERF.md](test/audit/PERF.md) has the protocol, the ranges and
 the raw files.

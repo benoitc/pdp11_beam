@@ -1,0 +1,9 @@
+round 1 load 1.46 1.09 0.95
+round 2 load 1.95 1.25 1.01
+round 3 load 2.64 1.47 1.10
+round 4 load 2.99 1.65 1.17
+round 5 load 4.71 2.24 1.41
+done
+old: ~/bench-pdp11, commit 1a47f01, module 36eb489d (a waiting CPU counts its cycles)
+new: ~/bench-pdp11-b, commit 8b6ec8a, module with the jump to the next event
+workload w1, arm "unit 262144", Mac mini (Apple M5 Pro), OTP 29, erlang_wasm 0.15.1

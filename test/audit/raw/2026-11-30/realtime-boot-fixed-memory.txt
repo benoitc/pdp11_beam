@@ -1,0 +1,9 @@
+Mac mini, the fixed-memory module, unit, real time, three launches.
+Printed by the same driver as realtime-boot-8b6ec8a.txt; only these lines
+were kept.
+single-user prompt at 16542 ms
+exit halt at 37869 ms
+single-user prompt at 16643 ms
+exit halt at 37913 ms
+single-user prompt at 17337 ms
+exit halt at 38543 ms

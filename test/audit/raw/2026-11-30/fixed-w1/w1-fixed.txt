@@ -1,0 +1,10 @@
+w1 unit heap=262144: ok ok wall_ms=11715 total_ms=12206 ips=2131884 unit=ok entered=417 reentered=2028
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+w1 unit heap=262144: ok ok wall_ms=11890 total_ms=12235 ips=2100506 unit=ok entered=417 reentered=2028
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+w1 unit heap=262144: ok ok wall_ms=11735 total_ms=12078 ips=2128251 unit=ok entered=417 reentered=2028
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+w1 unit heap=262144: ok ok wall_ms=11884 total_ms=12230 ips=2101567 unit=ok entered=417 reentered=2028
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+w1 unit heap=262144: ok ok wall_ms=11959 total_ms=12303 ips=2088387 unit=ok entered=417 reentered=2028
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3

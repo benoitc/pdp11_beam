@@ -137,3 +137,74 @@ with the small floor.
   program now adds with a carry and branches on it.
 - **A script line starting with `#` was read as a comment**, which dropped
   every step that waits for the shell prompt. Comments start with `;`.
+
+## 2026-11-30: where a boot goes
+
+**In instructions.** A timeline from the native reference
+(`pdp11-ref -t`, workload `w2`), in millions, cumulative:
+
+| the console prints | cycles | instructions |
+| --- | ---: | ---: |
+| `70Boot from xp(0,0,0)`, the boot program's prompt | 0.3 | 0.3 |
+| `Boot: bootdev=...`, the kernel is read and starts | 9.6 | 9.6 |
+| `attaching sl`, the kernel has set itself up | 17.5 | 17.1 |
+| `init: configure system` | 17.7 | 17.3 |
+| the last device line of `autoconfig` | 23.1 | 22.7 |
+| `erase, kill ^U, intr ^C`, root's shell starts | 27.9 | 23.3 |
+| `#`, the single-user prompt | 29.2 | 24.6 |
+| `login:`, after Ctrl-D | 50.3 | 43.9 |
+
+So the single-user prompt costs 24.6 million instructions: 9.3 for the boot
+program to read the kernel, 7.5 for the kernel to start, 5.4 for `init` and
+`autoconfig`, 1.9 for the shell. Between the last device line and the shell
+the guest waits 4.8 million cycles and runs 0.6 million instructions: with a
+50 Hz clock that is about 4.8 seconds of its own time. What it waits for was
+not looked into; `/.profile` does not sleep. Slices of 997 cycles ended in
+kernel mode 57% of the time, in user mode 22%, waiting 20%.
+
+**In erlang_wasm.** The runner's stack sampled every millisecond during `w1`
+on the unit with the heap floor, on the development machine, 9,102 samples,
+one run, before the fixed memory:
+
+| where | share |
+| --- | ---: |
+| generated code of the module's functions | 62.9% |
+| of which the instruction loop | 32.4% |
+| the linear memory helpers of generated code (`wasm_m_load_4_u32` alone 19%) | 28.3% |
+| `wasm_exec:set_global_at/4` and `global_at/2`, the C stack pointer | 6.2% |
+| everything else | 2.6% |
+
+## 2026-11-30: three changes on the emulator's side
+
+Each is paired on the Mac mini: `w1`, unit, 262,144-word heap floor, five
+rounds, a fresh emulator per run, order reversed every other round. Every
+run equals the reference.
+
+| change | before, median (range), s | after, median (range), s | after / before, per round |
+| --- | ---: | ---: | --- |
+| a waiting CPU goes to the next event (`raw/2026-11-30/idle-w1`) | 15.97 (15.70 to 17.16) | 13.98 (13.65 to 14.83) | 0.84 to 0.88 |
+| a 16 MiB memory that cannot grow (`raw/2026-11-30/fixed-w1`) | 13.54 (13.36 to 13.63) | 11.88 (11.72 to 11.96) | 0.86 to 0.89 |
+
+With both, `w1` runs at 2,101,567 instructions a second (2,088,387 to
+2,131,884). The first change does nothing in real time: with a wall clock a
+waiting CPU sleeps or counts, as in SIMH, because jumping fed the clock's
+own calibration (the guest counted 111 billion cycles in 20 seconds).
+
+The module's memory was 10 pages that grow. erlang_wasm 0.15 keeps a memory
+whose maximum is its size, a power of two above 1 MiB, in one piece.
+
+## 2026-11-30: boot time in real time
+
+From launch to the single-user prompt, through `pdp11_beam:boot/1`, unit,
+Mac mini, three launches each:
+
+| build | seconds |
+| --- | --- |
+| commit 8b6ec8a | 18.9, 19.9, 18.6 |
+| commit 02f43c3, the fixed memory | 16.5, 16.6, 17.3 |
+
+About 4.8 s of that is the guest's own wait (above), which in real time is
+wall time. The machine is set up 0.4 s after launch and the boot program's
+prompt is there at 0.55 s. `halt` takes about 13 s more: 2.11BSD sleeps
+before it halts. An idle guest at its prompt ran about 73,000 instructions
+in 5 s, its 250 clock ticks, and the runner slept in between.

@@ -1,0 +1,8 @@
+round 1 load 1.53 2.24 1.85
+round 2 load 1.35 2.14 1.82
+round 3 load 1.23 2.04 1.80
+round 4 load 1.40 2.01 1.79
+round 5 load 1.46 1.97 1.79
+grow: ~/bench-pdp11-b, commit 8b6ec8a, memory of 10 pages that grows
+fixed: ~/bench-pdp11-c, commit 02f43c3, memory of 256 pages that cannot grow
+workload w1, arm "unit 262144", Mac mini (Apple M5 Pro), OTP 29, erlang_wasm 0.15.1

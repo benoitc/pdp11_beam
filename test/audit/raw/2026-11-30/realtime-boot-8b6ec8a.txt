@@ -1,0 +1,40 @@
+booted in 395 ms, info #{instructions => 0,cycles => 0,compiled => ok,
+                         keys_waiting => 0,uptime_ms => 0}
+boot prompt at 549 ms
+single-user prompt at 18885 ms
+echo hello from the BEAM; date
+hello from the BEAM
+Wed May 29 22:25:44 PDT 2019
+# 
+at 19120 ms, info #{instructions => 24295174,cycles => 51510000,
+                    compiled => ok,keys_waiting => 0,uptime_ms => 18725}
+idle 5 s: 28800000 cycles, 72649 instructions
+exit halt at 40219 ms
+second boot refused while none runs? undefined
+booted in 471 ms, info #{instructions => 0,cycles => 0,compiled => ok,
+                         keys_waiting => 0,uptime_ms => 0}
+boot prompt at 661 ms
+single-user prompt at 19867 ms
+echo hello from the BEAM; date
+hello from the BEAM
+Wed May 29 22:25:44 PDT 2019
+# 
+at 20169 ms, info #{instructions => 24297428,cycles => 47750000,
+                    compiled => ok,keys_waiting => 0,uptime_ms => 19698}
+idle 5 s: 17920000 cycles, 72645 instructions
+exit halt at 41227 ms
+second boot refused while none runs? undefined
+booted in 392 ms, info #{instructions => 0,cycles => 0,compiled => ok,
+                         keys_waiting => 0,uptime_ms => 0}
+boot prompt at 543 ms
+single-user prompt at 18644 ms
+echo hello from the BEAM; date
+hello from the BEAM
+Wed May 29 22:25:44 PDT 2019
+# 
+at 18878 ms, info #{instructions => 24300127,cycles => 51590000,
+                    compiled => ok,keys_waiting => 0,uptime_ms => 18486}
+idle 5 s: 24640000 cycles, 74589 instructions
+exit halt at 39929 ms
+second boot refused while none runs? undefined
+done
