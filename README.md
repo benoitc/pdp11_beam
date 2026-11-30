@@ -20,25 +20,78 @@ WebAssembly are exceptions that cross compiled code.
 six times seven is 42
 ```
 
-## State
-
-The checks work; the machine you can type at does not exist yet. There is
-no console on your terminal and no API beyond `pdp11_emu`, which wraps the
-module's entry points one call at a time.
-
-## Run the checks
+## Run it
 
 You need Erlang/OTP 29, rebar3 and curl. No C or WebAssembly toolchain.
 
 ```sh
-make fetch                      # the 2.11BSD disk image, 36 MB, once
-make unit                       # optional: compile the emulator ahead of time
+make fetch    # the 2.11BSD disk image, 36 MB, once
+make run      # the console is this terminal; Ctrl-] quits
+```
+
+The first `make run` compiles the emulator ahead of time, once: about a
+minute and 5 GB of memory. Then:
+
+```text
+70Boot from xp(0,0,0) at 0176700
+:                                   press Enter
+...
+erase, kill ^U, intr ^C
+#                                   a root shell, single-user
+```
+
+At `#`, Ctrl-D goes on to multi-user and a `login:` prompt; log in as
+`root`, there is no password. `halt`, or `shutdown -h now` in multi-user,
+stops 2.11BSD and ends the machine. Ctrl-] ends it at once, which to
+2.11BSD is a power cut: it checks its disk at the next boot. `make
+reset-disk` puts the disk image back as it was downloaded.
+
+`make tcp` puts the console on a TCP port instead:
+
+```sh
+socat -,raw,echo=0 TCP:127.0.0.1:2311
+```
+
+## Use it from Erlang
+
+```erlang
+{ok, Vm} = pdp11_beam:boot(#{output => self()}),
+receive {pdp11_output, Vm, Bytes} -> Bytes end,
+ok = pdp11_beam:write(Vm, ~"\r"),
+#{instructions := _} = pdp11_beam:info(Vm),
+ok = pdp11_beam:stop(Vm).
+```
+
+`boot/1` returns once the machine runs. The console's output comes as
+`{pdp11_output, Vm, Bytes}` messages, and `{pdp11_exit, Vm, halt}` when the
+guest halts. A node runs one machine at a time. The module docs of
+`pdp11_beam` have the options and the errors.
+
+## How long it takes
+
+The shell prompt comes about 20 s after launch, and `login:` about 15 s
+after Ctrl-D, on an Apple M4 Pro that was busy with other work. Reaching the
+shell prompt takes 24.6 million PDP-11 instructions, as it did on the real
+machine: 9.3 million for the boot program to read the kernel, 7.5 million
+for the kernel to start, 5 million for `init` to configure the devices. The
+machine runs about 1.5 million instructions a second here, against 70
+million for the same emulator built natively: every PDP-11 instruction is
+on the order of a hundred WebAssembly instructions, and the emulator keeps
+the whole CPU in memory, which erlang_wasm reaches through a function call
+for each read and write. 2.11BSD also sleeps for about 5 s on its way to the
+prompt, and in real time that is 5 s.
+
+## Run the checks
+
+```sh
+make fetch unit
 scripts/workload.sh w1 unit     # boot, run ls /, halt
 ```
 
-`make unit` takes about a minute and 5 GB of memory. Without it, use
-`tier`, which lets erlang_wasm compile in the background, or `interpreted`.
-The workloads are `w0` (a small program, no disk), `w1` and `w2` (boot to
+Without the unit, use `tier`, which lets erlang_wasm compile in the
+background, or `interpreted`. A check runs on a copy of the disk image and
+on a clock that ticks by instruction count, so that it is exact. The
+workloads are `w0` (a small program, no disk), `w1` and `w2` (boot to
 multi-user, log in, compile and run a C program, shut down). A run prints
 its verdict, its time and its speed, and exits 0 only when it equals the
 reference in `test/ref/`:

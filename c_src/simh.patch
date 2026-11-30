@@ -1,7 +1,7 @@
 diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
 --- orig/sim/PDP11/pdp11_cpu.c
 +++ src/sim/PDP11/pdp11_cpu.c
-@@ -678,10 +678,18 @@
+@@ -678,10 +678,19 @@
      NULL, &cpu_set_size, NULL
      };
  
@@ -12,6 +12,7 @@ diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp1
 +static int32 trapea;                                    /* used by setjmp */
 +int32 pdp11_abort_count = 0;                            /* aborts taken */
 +double pdp11_idle_cycles = 0;                           /* cycles spent waiting */
++extern t_bool rtc_avail;                                /* wall clock in use */
 +static t_stat cpu_loop (void) __attribute__ ((noinline));
 +
  t_stat sim_instr (void)
@@ -21,7 +22,7 @@ diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp1
  t_stat reason;
  
  /* Restore register state
-@@ -734,6 +742,7 @@
+@@ -734,6 +743,7 @@
  
  abortval = setjmp (save_env);                           /* set abort hdlr */
  if (abortval != 0) {
@@ -29,7 +30,7 @@ diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp1
      trap_req = trap_req | abortval;                     /* or in trap flag */
      if ((trapea > 0) && stop_vecabort)
          reason = STOP_VECABORT;
-@@ -750,12 +759,32 @@
+@@ -750,12 +760,32 @@
          }
      }
  
@@ -62,19 +63,19 @@ diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp1
  while (reason == 0)  {
  
      int32 IR, srcspec, srcreg, dstspec, dstreg;
-@@ -853,7 +882,10 @@
+@@ -853,7 +883,10 @@
      if (tbit)
          setTRAP (TRAP_TRC);
      if (wait_state) {                                   /* wait state? */
 -        sim_idle (TMR_CLK, TRUE);
 +        int32 before = sim_interval;
-+        if (!sim_idle (TMR_CLK, TRUE))                  /* no sleep taken? */
++        if (!sim_idle (TMR_CLK, TRUE) && !rtc_avail)    /* no clock to keep? */
 +            sim_interval = 0;                           /* go to the next event */
 +        pdp11_idle_cycles = pdp11_idle_cycles + (before - sim_interval);
          continue;
          }
  
-@@ -1510,7 +1542,11 @@
+@@ -1510,7 +1543,11 @@
          N = GET_SIGN_W (dst);
          Z = GET_Z (dst);
          V = GET_SIGN_W ((~src ^ src2) & (src ^ dst));
@@ -86,7 +87,7 @@ diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp1
          if (dstreg)
              R[dstspec] = dst;
          else PWriteW (dst, last_pa);
-@@ -2163,17 +2199,6 @@
+@@ -2163,17 +2200,6 @@
          break;                                          /* end case 017 */
          }                                               /* end switch op */
      }                                                   /* end main loop */
