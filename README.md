@@ -54,18 +54,41 @@ socat -,raw,echo=0 TCP:127.0.0.1:2311
 
 ## Use it from Erlang
 
+Boot, get to a shell, and run commands:
+
 ```erlang
-{ok, Vm} = pdp11_beam:boot(#{output => self()}),
-receive {pdp11_output, Vm, Bytes} -> Bytes end,
+{ok, Vm} = pdp11_beam:boot(#{}),
+{ok, _} = pdp11_beam:await(Vm, ~": ", 60_000),       % the boot program asks
 ok = pdp11_beam:write(Vm, ~"\r"),
-#{instructions := _} = pdp11_beam:info(Vm),
-ok = pdp11_beam:stop(Vm).
+{ok, _} = pdp11_beam:await(Vm, ~"# ", 300_000),      % root's shell, single-user
+
+{ok, #{stdout := ~"hello\n", exit_code := 0}} = pdp11_beam:exec(Vm, "echo hello"),
+
+ok = pdp11_beam:write(Vm, <<4>>),                    % Ctrl-D: go multi-user
+{ok, _} = pdp11_beam:await(Vm, ~"login: ", 300_000),
+ok = pdp11_beam:write(Vm, ~"root\r"),
+{ok, _} = pdp11_beam:await(Vm, ~"# ", 60_000),
+
+{ok, #{stdout := Uname}} = pdp11_beam:exec(Vm, "uname -a"),
+%% Uname is <<"BSD w11a 2.11 2.11 BSD UNIX #13: Wed May 29 22:05:40 PDT 2019
+%%            root@w11a:/usr/src/sys/RETRONFPNW  pdp11\n">>
+
+ok = pdp11_beam:write(Vm, ~"shutdown -h now\r"),
+receive {pdp11_exit, Vm, halt} -> ok end.
 ```
 
-`boot/1` returns once the machine runs. The console's output comes as
-`{pdp11_output, Vm, Bytes}` messages, and `{pdp11_exit, Vm, halt}` when the
-guest halts. A node runs one machine at a time. The module docs of
-`pdp11_beam` have the options and the errors.
+- `await/3` waits until the console has printed something and returns what
+  came before it. Wait for a prompt before you type.
+- `exec/2,3` types one command line at root's `# ` prompt and returns what
+  it printed and its exit status. There is no agent in the guest: it reads
+  the console, so a message 2.11BSD prints meanwhile lands in `stdout`.
+- `uname`, `cc` and most programs live under `/usr`, which is mounted in
+  multi-user only. In single-user you have `/bin` and `/sbin`.
+- `subscribe/1` gives you the raw console as `{pdp11_output, Vm, Bytes}`
+  messages, `info/1` the instruction count, `stop/1` cuts the power.
+- A node runs one machine at a time.
+
+The module docs of `pdp11_beam` have the options and the errors.
 
 ## How long it takes
 

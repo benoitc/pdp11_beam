@@ -20,6 +20,7 @@ garbage collection (`test/audit/PERF.md`).
 -behaviour(gen_server).
 
 -export([start_link/1, stop/1, write/2, subscribe/2, unsubscribe/2, info/1]).
+-export([await/3]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2]).
 
 %% Keys waiting for the guest, at most.
@@ -66,6 +67,15 @@ unsubscribe(Vm, Pid) -> gen_server:call(Vm, {unsubscribe, Pid}, infinity).
 -spec info(pid()) -> map().
 info(Vm) -> gen_server:call(Vm, info, infinity).
 
+-spec await(pid(), binary(), timeout()) ->
+          {ok, binary()} | {error, timeout | busy | ended}.
+await(Vm, Pattern, Timeout) ->
+    try gen_server:call(Vm, console, infinity) of
+        Console -> pdp11_console:await(Console, Pattern, Timeout)
+    catch
+        exit:_ -> {error, ended}
+    end.
+
 %%% ---------------------------------------------------------- gen_server ---
 
 init(Opts) ->
@@ -103,6 +113,8 @@ handle_call({subscribe, Pid}, _From, #st{console = Console} = St) ->
     {reply, pdp11_console:subscribe(Console, Pid), St};
 handle_call({unsubscribe, Pid}, _From, #st{console = Console} = St) ->
     {reply, pdp11_console:unsubscribe(Console, Pid), St};
+handle_call(console, _From, #st{console = Console} = St) ->
+    {reply, Console, St};
 handle_call(info, _From, #st{shared = Shared, unit = Unit, started = T0} = St) ->
     {reply, #{cycles => atomics:get(Shared, ?IX_CYCLES),
               instructions => atomics:get(Shared, ?IX_INSTRUCTIONS),

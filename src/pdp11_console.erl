@@ -16,16 +16,22 @@ Ctrl-] on a terminal end ends the session.
 
 Any process can subscribe: it gets `{pdp11_output, Vm, Bytes}`, first what
 was kept since boot (the last MiB), then the output as it comes.
+
+A program that drives the console reads it with `await/3` instead: the
+console keeps what no `await/3` has returned yet, so nothing printed between
+a key and the wait for its answer is lost.
 """.
 
--export([start_link/2, write/2, subscribe/2, unsubscribe/2]).
+-export([start_link/2, write/2, subscribe/2, unsubscribe/2, await/3]).
 
 %% Ctrl-]
 -define(QUIT, 16#1D).
 %% How much output is kept for subscribers that come later.
 -define(BACKLOG, 1 bsl 20).
 
--record(st, {dev, vm, owner, subs = #{}, backlog = queue:new(), kept = 0}).
+-record(st, {dev, vm, owner, subs = #{}, backlog = queue:new(), kept = 0,
+             %% Output no await/3 has returned yet, and who waits for what.
+             unread = <<>>, waiter}).
 
 -doc """
 Start the console of machine `Vm`, the calling process unless `Opts` has
@@ -49,6 +55,34 @@ subscribe(Pid, Sub) -> Pid ! {subscribe, Sub}, ok.
 
 -spec unsubscribe(pid(), pid()) -> ok.
 unsubscribe(Pid, Sub) -> Pid ! {unsubscribe, Sub}, ok.
+
+-doc """
+Wait until the console has printed `Pattern`, and return everything it
+printed up to and including it since the last `await/3` returned. What comes
+after stays for the next call. The console keeps the last MiB of what was
+not read.
+
+One process waits at a time: a second one gets `{error, busy}`.
+""".
+-spec await(pid(), binary(), timeout()) ->
+          {ok, binary()} | {error, timeout | busy | ended}.
+await(Pid, Pattern, Timeout) ->
+    Ref = monitor(process, Pid),
+    Pid ! {await, self(), Ref, Pattern},
+    receive
+        {Ref, Reply} ->
+            demonitor(Ref, [flush]),
+            Reply;
+        {'DOWN', Ref, process, Pid, _} ->
+            {error, ended}
+    after Timeout ->
+        Pid ! {cancel_await, Ref},
+        demonitor(Ref, [flush]),
+        %% It may have matched while this gave up.
+        receive {Ref, Reply} -> Reply
+        after 0 -> {error, timeout}
+        end
+    end.
 
 %%% ---------------------------------------------------------------- loop ---
 
@@ -86,7 +120,24 @@ loop(#st{dev = Dev, subs = Subs, vm = Vm} = St) ->
         {write, Bytes} ->
             ok = put_out(Dev, Bytes),
             _ = [S ! {pdp11_output, Vm, Bytes} || S <- maps:keys(Subs)],
-            loop(keep(Bytes, St));
+            loop(unread(Bytes, keep(Bytes, St)));
+        {await, From, Ref, _Pattern} when St#st.waiter =/= undefined ->
+            From ! {Ref, {error, busy}},
+            loop(St);
+        {await, From, Ref, Pattern} ->
+            Mon = monitor(process, From),
+            loop(match(0, St#st{waiter = {From, Ref, Pattern, Mon}}));
+        {cancel_await, Ref} ->
+            case St#st.waiter of
+                {_, Ref, _, Mon} ->
+                    demonitor(Mon, [flush]),
+                    loop(St#st{waiter = undefined});
+                _ ->
+                    loop(St)
+            end;
+        {'DOWN', Mon, process, _, _}
+          when element(4, St#st.waiter) =:= Mon ->
+            loop(St#st{waiter = undefined});
         {subscribe, Sub} ->
             loop(add_sub(Sub, St));
         {unsubscribe, Sub} ->
@@ -144,6 +195,32 @@ trim(#st{kept = K, backlog = B} = St) when K > ?BACKLOG ->
     end;
 trim(St) ->
     St.
+
+%% New output: keep it for await/3, the last MiB, and see whether it ends a
+%% wait. Only the end of the buffer can hold a new match.
+unread(Bytes, #st{unread = Unread0} = St) ->
+    Unread1 = <<Unread0/binary, Bytes/binary>>,
+    Unread = case byte_size(Unread1) > ?BACKLOG of
+                 true -> binary:part(Unread1, byte_size(Unread1) - ?BACKLOG,
+                                     ?BACKLOG);
+                 false -> Unread1
+             end,
+    match(byte_size(Unread) - byte_size(Bytes), St#st{unread = Unread}).
+
+match(_NewFrom, #st{waiter = undefined} = St) ->
+    St;
+match(NewFrom, #st{waiter = {From, Ref, Pattern, Mon}, unread = Unread} = St) ->
+    Start = max(0, NewFrom - byte_size(Pattern) + 1),
+    case binary:match(Unread, Pattern,
+                      [{scope, {Start, byte_size(Unread) - Start}}]) of
+        {Pos, Len} ->
+            <<Before:(Pos + Len)/binary, Rest/binary>> = Unread,
+            demonitor(Mon, [flush]),
+            From ! {Ref, {ok, Before}},
+            St#st{waiter = undefined, unread = Rest};
+        nomatch ->
+            St
+    end.
 
 quit(#st{owner = Owner}) -> tell_quit(Owner).
 

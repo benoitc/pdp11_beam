@@ -7,9 +7,11 @@ A PDP-11 that boots 2.11BSD, on erlang_wasm.
 its console by subscribing and you type with `write/2`.
 
 ```erlang
-{ok, Vm} = pdp11_beam:boot(#{output => self()}),
-receive {pdp11_output, Vm, Bytes} -> Bytes end,
+{ok, Vm} = pdp11_beam:boot(#{}),
+{ok, _} = pdp11_beam:await(Vm, ~": ", 60_000),      % the boot program
 ok = pdp11_beam:write(Vm, ~"\r"),
+{ok, _} = pdp11_beam:await(Vm, ~"# ", 300_000),     % root's shell
+{ok, #{stdout := ~"hello\n", exit_code := 0}} = pdp11_beam:exec(Vm, "echo hello"),
 ok = pdp11_beam:stop(Vm).
 ```
 
@@ -24,8 +26,9 @@ A node runs one machine at a time.
 
 -export([main/0, main_tcp/0, start/0, start/1]).
 -export([boot/1, stop/1, write/2, subscribe/1, unsubscribe/1, info/1]).
+-export([await/3, exec/2, exec/3]).
 -export([default_disk/0]).
--export_type([vm/0, boot_opts/0, exit_reason/0]).
+-export_type([vm/0, boot_opts/0, exit_reason/0, exec_result/0]).
 
 -type vm() :: pid().
 
@@ -54,6 +57,9 @@ SIMH stopped for another reason, `Code` being its stop code; `{error, _}`,
 the emulator or the runtime failed.
 """.
 -type exit_reason() :: halt | {stopped, integer()} | {error, term()}.
+
+-doc "What a command printed, and its exit status; -1 when it could not be read.".
+-type exec_result() :: #{stdout := binary(), exit_code := integer()}.
 
 -doc "Boot with the console on this terminal, then halt the node.".
 -spec main() -> no_return().
@@ -173,6 +179,87 @@ subscribe(Vm) -> pdp11_vm:subscribe(Vm, self()).
 
 -spec unsubscribe(vm()) -> ok.
 unsubscribe(Vm) -> pdp11_vm:unsubscribe(Vm, self()).
+
+-doc """
+Wait until the console has printed `Pattern`, and return what it printed up
+to and including it since the last `await/3` or `exec/3` returned. Use it to
+wait for a prompt before you type. `{error, busy}` when another process
+already waits; `{error, ended}` when the machine is gone.
+""".
+-spec await(vm(), binary(), timeout()) ->
+          {ok, binary()} | {error, timeout | busy | ended | term()}.
+await(Vm, Pattern, Timeout) when is_binary(Pattern), Pattern =/= <<>> ->
+    pdp11_vm:await(Vm, Pattern, Timeout);
+await(_Vm, Pattern, _Timeout) ->
+    {error, {bad_pattern, Pattern}}.
+
+-doc #{equiv => exec(Vm, Command, 60_000)}.
+-spec exec(vm(), iodata()) -> {ok, exec_result()} | {error, term()}.
+exec(Vm, Command) -> exec(Vm, Command, 60_000).
+
+-doc """
+Run a shell command in the guest and return what it printed and its exit
+status.
+
+There is no agent in the guest: this types the command at the console,
+followed by an `echo` of a mark and of `$?`, and reads the console up to
+the mark and then to the next prompt. So it works when root's shell is
+waiting at its `# ` prompt, and at no other time: wait for the prompt with
+`await/3` first. `stdout` is what a terminal would show, standard error
+included, with lines ending in `\n`; anything else the guest prints on the
+console meanwhile, a message of `syslogd` for example, lands in it too.
+
+The command is one line of at most 200 bytes, typed at the speed the guest
+reads its keyboard. `Timeout` is for each of the three waits.
+
+Errors: `{bad_command, Command}`, and those of `write/2` and `await/3`.
+""".
+-spec exec(vm(), iodata(), timeout()) -> {ok, exec_result()} | {error, term()}.
+exec(Vm, Command0, Timeout) ->
+    Command = iolist_to_binary(Command0),
+    N = integer_to_binary(erlang:unique_integer([positive])),
+    Mark = <<"@@", N/binary, "@@ ">>,
+    %% The mark is typed in three quoted pieces, so that the echo of the
+    %% typed line does not hold it and only the output of `echo' does.
+    Typed = <<"\"@@\"\"", N/binary, "\"\"@@\" $?">>,
+    maybe
+        ok ?= one_line(Command),
+        ok ?= write(Vm, [Command, "; echo ", Typed, "\r"]),
+        {ok, Before} ?= await(Vm, Mark, Timeout),
+        {ok, Status} ?= await(Vm, ~"\n", Timeout),
+        {ok, _} ?= await(Vm, ~"# ", Timeout),
+        {ok, #{stdout => printed(Before, Typed, Mark),
+               exit_code => exit_code(Status)}}
+    end.
+
+one_line(Command) ->
+    case byte_size(Command) =< 200 andalso Command =/= <<>> andalso
+         binary:match(Command, [~"\r", ~"\n", <<0>>]) =:= nomatch of
+        true -> ok;
+        false -> {error, {bad_command, Command}}
+    end.
+
+%% What came between the echo of the typed line and the mark.
+printed(Before, Typed, Mark) ->
+    Body = binary:part(Before, 0, byte_size(Before) - byte_size(Mark)),
+    Output = case binary:match(Body, Typed) of
+                 {Pos, Len} ->
+                     After = binary:part(Body, Pos + Len,
+                                         byte_size(Body) - Pos - Len),
+                     case binary:split(After, ~"\n") of
+                         [_, Rest] -> Rest;
+                         [_] -> <<>>
+                     end;
+                 nomatch ->
+                     Body
+             end,
+    binary:replace(Output, ~"\r", <<>>, [global]).
+
+exit_code(Status) ->
+    case string:to_integer(string:trim(Status)) of
+        {Code, _} when is_integer(Code) -> Code;
+        _ -> -1
+    end.
 
 -doc """
 Where the machine is: `cycles` and `instructions` since boot, `keys_waiting`,
