@@ -71,6 +71,11 @@ case "$kind" in
         ;;
     wasm)
         out=$ROOT/priv/pdp11.wasm
+        # A memory that cannot grow, of a power of two: erlang_wasm keeps
+        # such a memory in one piece and compiled code reaches all of it on
+        # its fast path. The machine's 4 MB and everything SIMH allocates
+        # fit in 16 MiB.
+        MEMORY=16777216
         # shellcheck disable=SC2086
         # --no-wasm-opt: clang runs Binaryen's wasm-opt on the linked module
         # when it finds one on the PATH. That would make the output depend on
@@ -82,6 +87,7 @@ case "$kind" in
         "$WASI_SDK/bin/clang" --target=wasm32-wasip1 -O2 $WARN $DEFS \
             -ffile-prefix-map="$WORK/src/"= -ffile-prefix-map="$ROOT/"= \
             -mexec-model=reactor --no-wasm-opt -Wl,--strip-debug \
+            -Wl,--initial-memory=$MEMORY -Wl,--max-memory=$MEMORY \
             -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false \
             -D_WASI_EMULATED_SIGNAL \
             $SOURCES -lsetjmp -lwasi-emulated-signal -lm -o "$out"
