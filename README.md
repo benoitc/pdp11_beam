@@ -43,8 +43,12 @@ erase, kill ^U, intr ^C
 At `#`, Ctrl-D goes on to multi-user and a `login:` prompt; log in as
 `root`, there is no password. `halt`, or `shutdown -h now` in multi-user,
 stops 2.11BSD and ends the machine. Ctrl-] ends it at once, which to
-2.11BSD is a power cut: it checks its disk at the next boot. `make
-reset-disk` puts the disk image back as it was downloaded.
+2.11BSD is a power cut: it checks its disk at the next boot.
+
+The machine writes its disk, `priv/disks/root.dsk`, so what you change is
+there at the next `make run`. It is a copy: the image as downloaded,
+`priv/disks/211bsd_rp.dsk`, is never written, and `make reset-disk` copies
+it over the machine's disk again.
 
 `make tcp` puts the console on a TCP port instead:
 
@@ -119,9 +123,9 @@ scripts/workload.sh w1 unit     # boot, run ls /, halt
 ```
 
 Without the unit, use `tier`, which lets erlang_wasm compile in the
-background, or `interpreted`. A check runs on a copy of the disk image and
-on a clock that ticks by instruction count, so that it is exact. The
-workloads are `w0` (a small program, no disk), `w1` and `w2` (boot to
+background, or `interpreted`. A check runs on a copy of the image as
+downloaded, which it verifies, and on a clock that ticks by instruction
+count, so that it is exact. The workloads are `w0` (a small program, no disk), `w1` and `w2` (boot to
 multi-user, log in, compile and run a C program, shut down). A run prints
 its verdict, its time and its speed, and exits 0 only when it equals the
 reference in `test/ref/`:

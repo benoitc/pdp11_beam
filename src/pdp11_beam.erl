@@ -33,8 +33,9 @@ A node runs one machine at a time.
 -type vm() :: pid().
 
 -doc """
-- `disk`: the disk image to boot, written in place (default: the image
-  `make fetch` downloads). The emulator can read and write the directory
+- `disk`: the disk image to boot, written in place (default:
+  `priv/disks/root.dsk`, the machine's copy `make fetch` makes of the image
+  it downloads). The emulator can read and write the directory
   that holds it and nothing else: keep disk images in a directory of their
   own.
 - `console`: `none` (the default), `stdio` or `{tcp, Port}`, see
@@ -149,10 +150,14 @@ readable(Disk) ->
         false -> {error, {no_disk, Disk}}
     end.
 
--doc "The disk image `make fetch` downloads.".
+-doc """
+The machine's disk: `priv/disks/root.dsk`, which `make fetch` copies from the
+image it downloads. The download itself, `priv/disks/211bsd_rp.dsk`, is
+never written.
+""".
 -spec default_disk() -> file:filename().
 default_disk() ->
-    filename:join([code:priv_dir(pdp11_beam), "disks", "211bsd_rp.dsk"]).
+    filename:join([code:priv_dir(pdp11_beam), "disks", "root.dsk"]).
 
 setup_file() ->
     filename:join(code:priv_dir(pdp11_beam), "211bsd.ini").

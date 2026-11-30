@@ -23,6 +23,9 @@ record=no
 if [ "${1:-}" = record ]; then record=yes; shift; fi
 [ $# -gt 0 ] || set -- w0 w1
 
+# The image as downloaded, and nothing a machine has booted from.
+(cd "$ROOT/priv/disks" && shasum -a 256 -c "$ROOT/test/ref/disk.sha256" >/dev/null)
+
 [ -x "$REF" ] || "$ROOT/scripts/build-pdp11.sh" native >/dev/null
 [ -x "$MUT" ] || "$ROOT/scripts/build-pdp11.sh" mutant >/dev/null
 
@@ -35,6 +38,7 @@ run() {
     [ "$bin" = "$MUT" ] && cap=2000000000
     if grep -q '%DISK%' "$ROOT/test/ref/$w.ini"; then
         cp -c "$DISK" "$TMP/$name.dsk" 2>/dev/null || cp "$DISK" "$TMP/$name.dsk"
+        chmod u+w "$TMP/$name.dsk"
     fi
     "$bin" -o "$TMP/$name.out" -d "$TMP/$name.dsk" -s "$slice" -c "$cap" \
         "$ROOT/test/ref/$w.ini" "$ROOT/test/ref/$w.script" \

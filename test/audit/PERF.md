@@ -137,6 +137,12 @@ with the small floor.
   program now adds with a carry and branches on it.
 - **A script line starting with `#` was read as a comment**, which dropped
   every step that waits for the shell prompt. Comments start with `;`.
+- **The checks copied the disk the machine writes.** After one `make run`
+  session `w1` differed from the reference: another boot date on the
+  console, 24,974,341 instructions for 24,975,028. Nothing was wrong with
+  the run. The download is now read-only and has its SHA-256 in
+  `test/ref/disk.sha256`, which a check verifies before it starts; the
+  machine writes `priv/disks/root.dsk`, a copy.
 
 ## 2026-11-30: where a boot goes
 

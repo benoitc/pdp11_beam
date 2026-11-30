@@ -58,16 +58,16 @@ run(Name, Opts) ->
                      #{deterministic => true,
                        con_out => fun con_out/1, con_poll => fun con_poll/0},
                      mode(maps:get(mode, Opts, default))),
-        EmuOpts = case binary:match(Ini, ~"%DISK%") of
-                      nomatch -> EmuOpts0;
-                      _ ->
-                          {ok, _} = file:copy(Disk, filename:join(Dir, "w.dsk")),
-                          EmuOpts0#{disk_dir => Dir}
+        NeedsDisk = binary:match(Ini, ~"%DISK%") =/= nomatch,
+        EmuOpts = case NeedsDisk of
+                      false -> EmuOpts0;
+                      true -> EmuOpts0#{disk_dir => Dir}
                   end,
         put(?STATE, #{steps => Steps, cur => 0, tail => <<>>, keys => <<>>,
                       out => []}),
         Start = erlang:monotonic_time(millisecond),
         maybe
+            ok ?= copy_disk(NeedsDisk, Disk, Ref, Dir),
             {ok, Emu} ?= pdp11_emu:open(EmuOpts),
             ok ?= setup(Emu, lines(Ini)),
             T0 = erlang:monotonic_time(millisecond),
@@ -233,6 +233,28 @@ unescape(<<$\\, $x, H:2/binary, R/binary>>) ->
 unescape(<<$\\, C, R/binary>>) -> <<C, (unescape(R))/binary>>;
 unescape(<<C, R/binary>>) -> <<C, (unescape(R))/binary>>;
 unescape(<<>>) -> <<>>.
+
+%% A run is only comparable with the reference when it starts from the image
+%% the reference started from: a disk a machine has booted from carries
+%% another date and another instruction count.
+copy_disk(false, _Disk, _Ref, _Dir) ->
+    ok;
+copy_disk(true, Disk, Ref, Dir) ->
+    {ok, Line} = file:read_file(filename:join(Ref, "disk.sha256")),
+    [Expected | _] = binary:split(Line, ~" "),
+    Copy = filename:join(Dir, "w.dsk"),
+    maybe
+        {ok, _} ?= file:copy(Disk, Copy),
+        ok ?= file:change_mode(Copy, 8#600),
+        {ok, Bytes} ?= file:read_file(Copy),
+        Sha = binary:encode_hex(crypto:hash(sha256, Bytes), lowercase),
+        case Sha of
+            Expected -> ok;
+            _ -> {error, {not_the_reference_disk, Disk}}
+        end
+    else
+        {error, Reason} -> {error, {no_disk, Disk, Reason}}
+    end.
 
 scratch() ->
     Base = filename:basedir(user_cache, "pdp11_beam"),

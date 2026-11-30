@@ -6,15 +6,19 @@
 DISK_SET = 211bsd_rpset.tgz
 DISK_URL = http://www.retro11.de/data/oc_w11/oskits/$(DISK_SET)
 DISK_SHA256 = 91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7
+# The image as downloaded: never written, the checks start from a copy of
+# it. The machine writes its own copy, ROOT_DISK.
 DISK = priv/disks/211bsd_rp.dsk
+ROOT_DISK = priv/disks/root.dsk
 
 .PHONY: all fetch reset-disk unit run tcp shell wasm ref test clean distclean
 
 all:
 	rebar3 compile
 
-# The disk image, about 36 MB to download and 174 MB on disk.
-fetch: $(DISK)
+# The disk image, about 36 MB to download and 174 MB on disk, and the
+# machine's copy of it.
+fetch: $(DISK) $(ROOT_DISK)
 
 priv/disks/$(DISK_SET):
 	mkdir -p priv/disks
@@ -22,16 +26,20 @@ priv/disks/$(DISK_SET):
 	echo "$(DISK_SHA256)  $@.part" | shasum -a 256 -c -
 	mv $@.part $@
 
-# Unpacked only when it is not there: the machine writes this file, and a
-# newer download must never replace it behind your back.
 $(DISK): | priv/disks/$(DISK_SET)
 	tar -xzf priv/disks/$(DISK_SET) -C priv/disks
-	touch $@
+	chmod a-w $@
 
-# Put the disk back as it was downloaded.
-reset-disk: priv/disks/$(DISK_SET)
-	tar -xzf $< -C priv/disks
-	touch $(DISK)
+# Made only when it is not there: this is the file the machine writes, and
+# nothing here replaces it behind your back.
+$(ROOT_DISK): | $(DISK)
+	cp $(DISK) $@
+	chmod u+w $@
+
+# Put the machine's disk back as the image was downloaded.
+reset-disk: $(DISK)
+	cp -f $(DISK) $(ROOT_DISK)
+	chmod u+w $(ROOT_DISK)
 
 # The emulator's compiled code, built ahead of time: about a minute and 5 GB
 # of memory, once for a version of the module, of erlang_wasm and of OTP.
@@ -46,11 +54,11 @@ priv/pdp11.wasm.unit: priv/pdp11.wasm src/pdp11_beam.app.src
 	touch $@
 
 # 2.11BSD's console in this terminal. Ctrl-] quits.
-run: all $(DISK) priv/pdp11.wasm.unit
+run: all $(ROOT_DISK) priv/pdp11.wasm.unit
 	erl -noshell -pa _build/default/lib/*/ebin -s pdp11_beam main
 
 # The console on a TCP port: socat -,raw,echo=0 TCP:127.0.0.1:2311
-tcp: all $(DISK) priv/pdp11.wasm.unit
+tcp: all $(ROOT_DISK) priv/pdp11.wasm.unit
 	erl -noshell -pa _build/default/lib/*/ebin -s pdp11_beam main_tcp
 
 shell: all
