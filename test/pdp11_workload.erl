@@ -22,7 +22,9 @@ Options: `root` (the project directory, default the current one), `mode`
 (`interpreted`, `tier`: compiled in the background by erlang_wasm, or `unit`:
 on the unit built ahead of time; default `unit` when the unit file exists and
 `tier` otherwise), `slice` (cycles per call, default 100000), `disk` (the
-disk image to copy, default `priv/disks/211bsd_rp.dsk` under `root`).
+disk image to copy, default `priv/disks/211bsd_rp.dsk` under `root`),
+`heap_words` (run in a process of its own with this minimum heap size, in
+words; default: run in the calling process).
 
 The result holds the console bytes, the result line in the reference's
 format, and two wall times in milliseconds: `wall_ms` for the run alone, from
@@ -30,6 +32,18 @@ the first slice to the halt, and `total_ms` from before the module is loaded,
 which also counts loading the unit, instantiating and the set-up commands.
 """.
 -spec run(string(), map()) -> {ok, map()} | {error, term()}.
+run(Name, #{heap_words := Words} = Opts) ->
+    %% The emulator allocates on the heap of the process that calls it. With
+    %% a small heap that process collects all the time.
+    {Pid, Ref} = spawn_opt(fun() ->
+                                   exit({ran, run(Name, maps:remove(heap_words,
+                                                                    Opts))})
+                           end,
+                           [monitor, {min_heap_size, Words}]),
+    receive
+        {'DOWN', Ref, process, Pid, {ran, Result}} -> Result;
+        {'DOWN', Ref, process, Pid, Reason} -> {error, Reason}
+    end;
 run(Name, Opts) ->
     Root = maps:get(root, Opts, "."),
     Ref = filename:join([Root, "test", "ref"]),
@@ -90,28 +104,30 @@ check(Name, #{out := Out, result := Line} = Result) ->
     end.
 
 -doc """
-`erl -noshell -pa ... -run pdp11_workload main NAME [MODE]`, from the project
-directory. Prints the verdict and the result line, and exits 0 when the run
+`erl -noshell -pa ... -run pdp11_workload main NAME [MODE [HEAP_WORDS]]`, from
+the project directory. Prints the verdict and the result line, and exits 0 when the run
 equals the reference and ran the way it was asked to: an `interpreted` run
 that entered compiled code, or a `tier` or `unit` run that never did, fails.
 """.
 -spec main([string()]) -> no_return().
 main([Name | Rest]) ->
     {ok, _} = application:ensure_all_started(wasm),
-    Mode = case Rest of
-               [] -> default;
-               [M] -> list_to_existing_atom(M)
-           end,
-    case run(Name, #{mode => Mode}) of
+    {Mode, Opts} = case Rest of
+                       [] -> {default, #{}};
+                       [M] -> {list_to_existing_atom(M), #{}};
+                       [M, W] -> {list_to_existing_atom(M),
+                                  #{heap_words => list_to_integer(W)}}
+                   end,
+    case run(Name, Opts#{mode => Mode}) of
         {ok, #{result := Line, wall_ms := Wall, total_ms := Total,
                instructions := N,
                jit := #{entered := Entered, reentered := Reentered},
                unit := Unit} = Result} ->
             Verdict = check(Name, Result),
             Ran = ran_as_asked(Mode, Unit, Entered + Reentered),
-            io:format("~s ~s: ~p ~p wall_ms=~b total_ms=~b ips=~b unit=~p "
+            io:format("~s ~s~s: ~p ~p wall_ms=~b total_ms=~b ips=~b unit=~p "
                       "entered=~b reentered=~b~n~s",
-                      [Name, Mode, Verdict, Ran, Wall, Total,
+                      [Name, Mode, heap(Opts), Verdict, Ran, Wall, Total,
                        N * 1000 div max(Wall, 1), Unit, Entered, Reentered,
                        Line]),
             halt(case {Verdict, Ran} of {ok, ok} -> 0; _ -> 1 end);
@@ -119,6 +135,9 @@ main([Name | Rest]) ->
             io:format("~s ~s: error ~p~n", [Name, Mode, Reason]),
             halt(2)
     end.
+
+heap(#{heap_words := Words}) -> " heap=" ++ integer_to_list(Words);
+heap(#{}) -> "".
 
 mode(interpreted) -> #{compile => false};
 mode(tier) -> #{compile => true, unit => none};
