@@ -1,0 +1,16 @@
+Mac mini, one run per line. The workload is W2's boot and login, then three
+compiles of a C program and halt: 131,562,319 instructions. Each number is
+the milliseconds one window of 5 million instructions took, in order.
+Slices of 100,000 cycles, 262,144-word heap floor, deterministic clock.
+"ran" is wasm_jit:executed/1 at the end, in the running process.
+
+erlang_wasm 0.15.1, module with the fixed memory (commit 02f43c3)
+unit: 2396 2375 2123 2481 2571 2324 2478 2467 2509 2385 2338 2372 2332 2325 2362 2326 2328 2333 2339 2344 2369 2330 2335 2339 2343 2341
+tier: 18935 4476 2159 2959 3237 2941 3127 3147 3193 3021 2951 2981 2966 2941 2995 2939 2918 2945 2944 2940 2982 2938 2943 2939 2944 2952
+tier counters: compiled 231, entered 2867, reentered 8502, refused 0, failed 0
+
+erlang_wasm 0.16.0, same module
+unit: 2261 2267 2061 2367 2433 2190 2346 2358 2390 2268 2222 2250 2218 2212 2246 2214 2210 2217 2215 2213 2246 2209 2214 2212 2215 2218
+tier: 18988 6697 2062 2647 2831 2567 2736 2759 2796 2650 2565 2601 2567 2564 2644 2560 2541 2554 2546 2551 2597 2546 2548 2550 2543 2586
+tier counters: compiled 231, entered 2853, reentered 8467, refused 0, failed 0; ran 269
+unit: ran 2

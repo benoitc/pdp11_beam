@@ -214,3 +214,44 @@ wall time. The machine is set up 0.4 s after launch and the boot program's
 prompt is there at 0.55 s. `halt` takes about 13 s more: 2.11BSD sleeps
 before it halts. An idle guest at its prompt ran about 73,000 instructions
 in 5 s, its 250 clock ticks, and the runner slept in between.
+
+## 2026-11-30: erlang_wasm 0.16.0
+
+The project moved from 0.15.1 to 0.16.0 the day it was released. On the Mac
+mini, same module, each version with its own unit:
+
+- **Same answer.** `w0` interpreted and on the unit, `w1` on the unit (five
+  runs) and on the tier, `w2` on the unit and on the tier equal the
+  reference. `w1` and `w2` were not run interpreted on 0.16.0.
+- **`w1`, unit, 262,144-word heap floor, five pairs**
+  (`raw/2026-11-30/v016-w1`): 0.15.1 took 11.77 s (11.69 to 12.09), 0.16.0
+  11.11 s (11.07 to 11.22); 0.16.0 took 0.92 to 0.95 of 0.15.1's time in
+  every round, and runs 2,247,774 instructions a second (2,225,343 to
+  2,256,100).
+- **Building the unit**: 76 s and 8.2 GB peak, an 11.3 MB file (72.6 s,
+  5.3 GB and 10.3 MB on 0.15.1, before the fixed memory).
+
+A profile of `w1` taken on 0.15.1 after the fixed memory (development
+machine, 8,948 samples, one run) had put 78.3% of the time in generated
+code, 9.8% in the memory helpers and 7.4% in `wasm_exec:set_global_at/4`,
+the C stack pointer, which 0.16.0 makes cheaper.
+
+## 2026-11-30: the background tier against the unit, window by window
+
+One run per mode and version on the Mac mini, a longer workload (131.6
+million instructions), the time of each window of 5 million instructions
+(`raw/2026-11-30/tier-windows.txt`):
+
+| | first window | second | every later window |
+| --- | ---: | ---: | --- |
+| unit, 0.15.1 | 2.40 s | 2.38 s | 2.12 to 2.57 s, mostly 2.33 |
+| tier, 0.15.1 | 18.94 s | 4.48 s | 2.16 to 3.24 s, mostly 2.94 |
+| unit, 0.16.0 | 2.26 s | 2.27 s | 2.06 to 2.43 s, mostly 2.21 |
+| tier, 0.16.0 | 18.99 s | 6.70 s | 2.06 to 2.83 s, mostly 2.55 |
+
+The tier is there after about 25 s and 10 million instructions. Once there
+it stays slower than the unit: about 26% on 0.15.1 and about 15% on 0.16.0.
+On 0.16.0 the tier compiled 231 functions and the process ran 269: the
+functions that first ran after the tier chose what to compile, which it does
+once, stay interpreted. That is a reading of two counters, not a measured
+cause.
