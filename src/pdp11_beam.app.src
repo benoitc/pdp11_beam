@@ -1,0 +1,12 @@
+{application, pdp11_beam, [
+    {description, "A PDP-11 that boots 2.11BSD, on erlang_wasm"},
+    {vsn, "0.1.0"},
+    {registered, []},
+    {applications, [kernel, stdlib, crypto, wasm]},
+    %% The emulator's compiled code, built ahead of time by `make unit' (see
+    %% erlang_wasm's scripts/wasm-units.escript) into priv/pdp11.wasm.unit.
+    %% Every function that can compile is in it.
+    {env, [{wasm_modules, [#{file => "priv/pdp11.wasm", quality => full}]}]},
+    {modules, []},
+    {licenses, ["Apache-2.0"]}
+]}.

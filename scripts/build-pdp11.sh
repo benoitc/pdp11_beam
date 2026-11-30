@@ -72,8 +72,16 @@ case "$kind" in
     wasm)
         out=$ROOT/priv/pdp11.wasm
         # shellcheck disable=SC2086
+        # --no-wasm-opt: clang runs Binaryen's wasm-opt on the linked module
+        # when it finds one on the PATH. That would make the output depend on
+        # what is installed, and it inlines the instruction loop back into
+        # the function that calls setjmp (see simh.patch).
+        # -ffile-prefix-map and --strip-debug keep this machine's paths, and
+        # the SDK's own, out of the module: its bytes depend on the sources,
+        # the SDK and these flags only. Function names stay.
         "$WASI_SDK/bin/clang" --target=wasm32-wasip1 -O2 $WARN $DEFS \
-            -mexec-model=reactor \
+            -ffile-prefix-map="$WORK/src/"= -ffile-prefix-map="$ROOT/"= \
+            -mexec-model=reactor --no-wasm-opt -Wl,--strip-debug \
             -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false \
             -D_WASI_EMULATED_SIGNAL \
             $SOURCES -lsetjmp -lwasi-emulated-signal -lm -o "$out"

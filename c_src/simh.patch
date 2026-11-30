@@ -1,17 +1,18 @@
 diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
 --- orig/sim/PDP11/pdp11_cpu.c
 +++ src/sim/PDP11/pdp11_cpu.c
-@@ -678,10 +678,17 @@
+@@ -678,10 +678,18 @@
      NULL, &cpu_set_size, NULL
      };
  
 +/* PDP11_HOST: the fetch/decode loop is a function of its own, so that the
-+   function calling setjmp holds no part of it. */
++   function calling setjmp holds no part of it. It must stay one: a compiler
++   that inlined it back would undo the split. */
 +
 +static int32 trapea;                                    /* used by setjmp */
 +int32 pdp11_abort_count = 0;                            /* aborts taken */
 +double pdp11_idle_cycles = 0;                           /* cycles spent waiting */
-+static t_stat cpu_loop (void);
++static t_stat cpu_loop (void) __attribute__ ((noinline));
 +
  t_stat sim_instr (void)
  {
@@ -20,7 +21,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
  t_stat reason;
  
  /* Restore register state
-@@ -734,6 +741,7 @@
+@@ -734,6 +742,7 @@
  
  abortval = setjmp (save_env);                           /* set abort hdlr */
  if (abortval != 0) {
@@ -28,7 +29,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
      trap_req = trap_req | abortval;                     /* or in trap flag */
      if ((trapea > 0) && stop_vecabort)
          reason = STOP_VECABORT;
-@@ -750,12 +758,32 @@
+@@ -750,12 +759,32 @@
          }
      }
  
@@ -61,7 +62,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
  while (reason == 0)  {
  
      int32 IR, srcspec, srcreg, dstspec, dstreg;
-@@ -853,7 +881,9 @@
+@@ -853,7 +882,9 @@
      if (tbit)
          setTRAP (TRAP_TRC);
      if (wait_state) {                                   /* wait state? */
@@ -71,7 +72,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
          continue;
          }
  
-@@ -1510,7 +1540,11 @@
+@@ -1510,7 +1541,11 @@
          N = GET_SIGN_W (dst);
          Z = GET_Z (dst);
          V = GET_SIGN_W ((~src ^ src2) & (src ^ dst));
@@ -83,7 +84,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
          if (dstreg)
              R[dstspec] = dst;
          else PWriteW (dst, last_pa);
-@@ -2163,17 +2197,6 @@
+@@ -2163,17 +2198,6 @@
          break;                                          /* end case 017 */
          }                                               /* end switch op */
      }                                                   /* end main loop */
