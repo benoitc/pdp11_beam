@@ -51,10 +51,12 @@ return SCPE_OK;
 /* Timer. rtc_avail is cleared for a deterministic run: the clock then ticks
    every fixed number of instructions and wall time is never read to pace
    the guest. pdp11_tick_floor is the fewest instructions a calibrated tick
-   may last. */
+   may last: ten times what one tick costs an idle 2.11BSD (293, see
+   test/audit/PERF.md), so that the clock takes at most a tenth of a slow
+   machine. */
 
 t_bool rtc_avail = TRUE;
-int32 pdp11_tick_floor = 2000;
+int32 pdp11_tick_floor = 2930;
 
 uint32 sim_os_msec (void)
 {

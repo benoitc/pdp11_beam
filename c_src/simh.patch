@@ -1,4 +1,4 @@
-diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
+diff --color -ruN -x pdp11_front.c orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
 --- orig/sim/PDP11/pdp11_cpu.c
 +++ src/sim/PDP11/pdp11_cpu.c
 @@ -678,10 +678,18 @@
@@ -62,17 +62,19 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
  while (reason == 0)  {
  
      int32 IR, srcspec, srcreg, dstspec, dstreg;
-@@ -853,7 +882,9 @@
+@@ -853,7 +882,10 @@
      if (tbit)
          setTRAP (TRAP_TRC);
      if (wait_state) {                                   /* wait state? */
+-        sim_idle (TMR_CLK, TRUE);
 +        int32 before = sim_interval;
-         sim_idle (TMR_CLK, TRUE);
++        if (!sim_idle (TMR_CLK, TRUE))                  /* no sleep taken? */
++            sim_interval = 0;                           /* go to the next event */
 +        pdp11_idle_cycles = pdp11_idle_cycles + (before - sim_interval);
          continue;
          }
  
-@@ -1510,7 +1541,11 @@
+@@ -1510,7 +1542,11 @@
          N = GET_SIGN_W (dst);
          Z = GET_Z (dst);
          V = GET_SIGN_W ((~src ^ src2) & (src ^ dst));
@@ -84,7 +86,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
          if (dstreg)
              R[dstspec] = dst;
          else PWriteW (dst, last_pa);
-@@ -2163,17 +2198,6 @@
+@@ -2163,17 +2199,6 @@
          break;                                          /* end case 017 */
          }                                               /* end switch op */
      }                                                   /* end main loop */
@@ -102,7 +104,7 @@ diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
  return reason;
  }
  
-diff --color -ruN orig/sim/scp.c src/sim/scp.c
+diff --color -ruN -x pdp11_front.c orig/sim/scp.c src/sim/scp.c
 --- orig/sim/scp.c
 +++ src/sim/scp.c
 @@ -5451,3 +5451,7 @@
@@ -113,7 +115,7 @@ diff --color -ruN orig/sim/scp.c src/sim/scp.c
 +#if defined (PDP11_HOST)
 +#include "pdp11_front.c"                                /* the host's entry points */
 +#endif
-diff --color -ruN orig/sim/sim_console.c src/sim/sim_console.c
+diff --color -ruN -x pdp11_front.c orig/sim/sim_console.c src/sim/sim_console.c
 --- orig/sim/sim_console.c
 +++ src/sim/sim_console.c
 @@ -1009,6 +1009,15 @@
@@ -132,7 +134,7 @@ diff --color -ruN orig/sim/sim_console.c src/sim/sim_console.c
  #else
  
  #include <termios.h>
-diff --color -ruN orig/sim/sim_sock.h src/sim/sim_sock.h
+diff --color -ruN -x pdp11_front.c orig/sim/sim_sock.h src/sim/sim_sock.h
 --- orig/sim/sim_sock.h
 +++ src/sim/sim_sock.h
 @@ -50,7 +50,14 @@
@@ -151,7 +153,7 @@ diff --color -ruN orig/sim/sim_sock.h src/sim/sim_sock.h
  #include <winsock2.h>
  #include <winerror.h>
  
-diff --color -ruN orig/sim/sim_timer.c src/sim/sim_timer.c
+diff --color -ruN -x pdp11_front.c orig/sim/sim_timer.c src/sim/sim_timer.c
 --- orig/sim/sim_timer.c
 +++ src/sim/sim_timer.c
 @@ -205,6 +205,13 @@

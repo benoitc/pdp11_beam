@@ -4,7 +4,8 @@
    by a clock: the console bytes and the cycle count it reports are what the
    WebAssembly build must reproduce exactly.
 
-   usage: pdp11-ref [-o FILE] [-d DISK] [-s SLICE] [-c MAXCYCLES] SETUP SCRIPT
+   usage: pdp11-ref [-o FILE] [-d DISK] [-s SLICE] [-c MAXCYCLES] [-t FILE]
+                    SETUP SCRIPT
 
    SETUP   SIMH commands, one a line. The last line is "boot UNIT" or "go".
    SCRIPT  one step a line: EXPECT <tab> SEND. When the console has printed
@@ -14,6 +15,9 @@
    -d      the path that replaces %DISK% in SETUP
    -s      cycles per call of pdp11_run (default 100000; 0: one call)
    -c      give up after this many cycles (default 20000000000)
+   -t      write a timeline there: for each line the console prints, the
+           cycles and the instructions so far, then the line; and at the
+           end how the slices ended, by CPU mode (use a small -s)
 
    The last line on standard error is the result:
      stop=CODE cycles=N instructions=N aborts=N steps=DONE/TOTAL */
@@ -33,6 +37,8 @@ int pdp11_run (int n);
 double pdp11_cycles (void);
 double pdp11_instructions (void);
 int pdp11_aborts (void);
+int pdp11_psw (void);
+int pdp11_waiting (void);
 int pdp11_stop (void);
 
 #define SCPE_STEP 73
@@ -53,12 +59,24 @@ static size_t tail_len = 0;
 static unsigned char *keys = NULL;
 static size_t keys_len = 0, keys_pos = 0, keys_cap = 0;
 static FILE *out;
+static FILE *timeline = NULL;
+static char tline[160];
+static size_t tline_len = 0;
 
 void pdp11_con_out (int byte)
 {
 struct step *s;
 
 fputc (byte, out);
+if (timeline != NULL) {
+    if (byte == '\n') {
+        fprintf (timeline, "%12.0f %12.0f %.*s\n", pdp11_cycles (),
+                 pdp11_instructions (), (int) tline_len, tline);
+        tline_len = 0;
+        }
+    else if ((byte >= 32) && (byte < 127) && (tline_len < sizeof (tline)))
+        tline[tline_len++] = (char) byte;
+    }
 if (cur >= nsteps)
     return;
 if (tail_len == TAIL) {
@@ -179,7 +197,7 @@ int main (int argc, char *argv[])
 {
 const char *out_path = NULL;
 int slice = 100000, i, r = 0, started = 0;
-double max_cycles = 20e9;
+double max_cycles = 20e9, ended[5] = { 0, 0, 0, 0, 0 };
 char line[1024];
 size_t n;
 FILE *setup;
@@ -193,11 +211,13 @@ for (i = 1; (i + 1 < argc) && (argv[i][0] == '-'); i = i + 2) {
         slice = atoi (argv[i + 1]);
     else if (strcmp (argv[i], "-c") == 0)
         max_cycles = atof (argv[i + 1]);
+    else if (strcmp (argv[i], "-t") == 0)
+        timeline = fopen (argv[i + 1], "w");
     else break;
     }
 if (argc - i != 2) {
     fprintf (stderr, "usage: pdp11-ref [-o FILE] [-d DISK] [-s SLICE]"
-             " [-c MAXCYCLES] SETUP SCRIPT\n");
+             " [-c MAXCYCLES] [-t FILE] SETUP SCRIPT\n");
     return 2;
     }
 out = out_path? fopen (out_path, "wb"): stdout;
@@ -237,7 +257,15 @@ if (!started) {
     }
 do {
     r = pdp11_run (slice);
+    if (pdp11_waiting ())
+        ended[4] = ended[4] + 1;
+    else ended[(pdp11_psw () >> 14) & 3] = ended[(pdp11_psw () >> 14) & 3] + 1;
     } while ((r == SCPE_STEP) && (pdp11_cycles () < max_cycles));
+if (timeline != NULL) {
+    fprintf (timeline, "slices ended: kernel %.0f supervisor %.0f user %.0f"
+             " waiting %.0f\n", ended[0], ended[1], ended[3], ended[4]);
+    fclose (timeline);
+    }
 fflush (stdout);
 fprintf (stderr, "stop=%d cycles=%.0f instructions=%.0f aborts=%d steps=%d/%d\n",
          r, pdp11_cycles (), pdp11_instructions (), pdp11_aborts (),

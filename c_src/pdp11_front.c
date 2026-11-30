@@ -19,6 +19,7 @@
    Every function returns a SIMH status: 0 is success. */
 
 extern int32 pdp11_abort_count;
+extern int32 saved_PC, PSW, wait_state;
 extern double pdp11_idle_cycles;
 extern t_bool rtc_avail;
 
@@ -199,6 +200,25 @@ return sim_gtime ();
 PDP11_EXPORT ("pdp11_instructions") double pdp11_instructions (void)
 {
 return sim_gtime () - pdp11_idle_cycles;
+}
+
+/* Where the CPU is, as of the end of the last pdp11_run: the program
+   counter, the processor status word (its two top bits are the mode: 0
+   kernel, 1 supervisor, 3 user), and whether it waits for an interrupt. */
+
+PDP11_EXPORT ("pdp11_pc") int pdp11_pc (void)
+{
+return saved_PC;
+}
+
+PDP11_EXPORT ("pdp11_psw") int pdp11_psw (void)
+{
+return PSW;
+}
+
+PDP11_EXPORT ("pdp11_waiting") int pdp11_waiting (void)
+{
+return wait_state;
 }
 
 /* Faults the CPU took through setjmp/longjmp. */
