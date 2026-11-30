@@ -1,0 +1,139 @@
+# Measurements
+
+This page is the record every speed or correctness claim about pdp11_beam
+cites. Read it before you quote a number, and add to it in the commit that
+changes one. Raw output is under `raw/`, one directory per day, each with a
+`manifest.txt` saying what was measured: machine, OTP, erlang_wasm, the
+SHA-256 of the module and of the unit, the commit, and the load average
+before each round.
+
+## Words used here
+
+- **Cycle**: one step of SIMH's clock. An instruction is one cycle; so is one
+  pass of the guest waiting for an interrupt.
+- **Instruction**: a PDP-11 instruction the guest really executed.
+- **ips**: instructions per second of wall time, over the run alone (from the
+  first slice to the halt).
+- **Reference**: the same emulator sources built natively
+  (`scripts/build-pdp11.sh native`). `test/ref/` holds what it printed and
+  counted for each workload.
+- **Workload**: `w0` is a 22-instruction program that prints, adds with a
+  carry, takes a bus error and halts. `w1` boots 2.11BSD to the single-user
+  prompt, runs `ls /` and halts. `w2` boots to multi-user, logs in, compiles
+  and runs a C program and shuts down.
+- **Mode**: `interpreted` is erlang_wasm's interpreter alone; `tier` lets
+  erlang_wasm compile in the background what the machine has run; `unit`
+  runs on `priv/pdp11.wasm.unit`, every function that can compile, built
+  ahead of time by `make unit`.
+- **Launch**: one run in a fresh emulator (`scripts/workload.sh`).
+
+## How a run is checked
+
+`scripts/workload.sh` exits 0 only when both hold:
+
+1. the console bytes and the result line (stop code, cycles, instructions,
+   faults taken, script steps) equal the reference's;
+2. the run ran the way it was asked to: an `interpreted` run that entered
+   compiled code fails, and a `tier` or `unit` run that never entered it
+   fails. `w0 tier` fails this on purpose: the program is over before
+   erlang_wasm compiles anything.
+
+The reference is checked before it is trusted (`scripts/ref.sh`): the same
+run twice, a run in slices of 100,000 and of 7,919 cycles against a run in
+one piece, and an emulator with a wrong `ADD` (`build-pdp11.sh mutant`),
+which must be reported as different. It is, on all three workloads.
+
+## The gates, as written in the plan on 2026-11-29
+
+| gate | line | result |
+| --- | --- | --- |
+| G0, same answer | every workload equals the reference, interpreted and compiled | pass, see below |
+| G1, the loop compiles | `wasm_core:can_compile/2` accepts the instruction loop | pass: 1,044 of 1,046 functions; the loop is 43,725 IR words with 12 locals |
+| G2, speed | 100,000 ips or more compiled on `w1`: real time is the default | pass: 846,725 on the unit, 314,202 on the tier (medians) |
+| G3, unit | `make unit` is kept if `w1` with the unit takes at most 0.8 of the time without it | pass: 0.31 to 0.38 in the five rounds |
+
+The plan moved G2's line if one clock tick cost the guest more than 200
+instructions. It costs about 293 (below), so the line is 146,500 ips. Both
+compiled modes are above it.
+
+The two functions that do not compile are `sim_instr`, which holds the
+`try_table` of `setjmp`, and `__wasm_longjmp`, which holds the `throw`. That
+is the intent of the patch.
+
+## 2026-11-30: G0, G2 and G3
+
+Machine: the Mac mini (Apple M5 Pro, OTP 29 erts 17.1.2, erlang_wasm 0.15.1).
+Module `36eb489d...`, unit `fd839650...`. Another benchmark ran on the same
+machine: the load average was 2.4 to 2.8 for `gates-w1` and `gates-w2`, and
+1.5 to 1.7 for `heap-w1`. Five rounds, each mode in a fresh emulator, the
+order reversed every other round. Raw: `raw/2026-11-30/`.
+
+G0. Every run below equals the reference:
+
+| workload | cycles | instructions | faults | interpreted | tier | unit |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| `w0` | 526 | 526 | 1 | equal | does not apply | equal |
+| `w1` | 40,171,812 | 24,975,028 | 9 | equal, 5 of 5 | equal, 5 of 5 | equal, 5 of 5 |
+| `w2` | 94,396,778 | 75,592,266 | 46 | equal, 1 run | equal, 1 run | equal, 1 run |
+
+`w0` was run by hand on the same machine and module, not by the gate script.
+
+G2 and G3, `w1`:
+
+| mode | run, median (range), s | ips, median (range) | from launch to halt, median, s |
+| --- | ---: | ---: | ---: |
+| interpreted | 375.1 (355.8 to 393.6) | 66,585 (63,457 to 70,203) | 375.4 |
+| tier | 79.5 (76.7 to 97.2) | 314,202 (256,831 to 325,615) | 79.7 |
+| unit | 29.5 (25.5 to 30.2) | 846,725 (828,221 to 978,415) | 29.9 |
+
+`w2`, one run each: interpreted 897.0 s (84,269 ips), tier 147.0 s
+(514,184), unit 76.8 s (983,672).
+
+The time from launch to halt also counts loading the module and the unit,
+instantiating and the set-up commands: about 0.35 s with the unit, 0.2 s
+without.
+
+## 2026-11-30: a heap floor on the process that runs the machine
+
+A profile of one `w1` on the unit (`msacc`, the busy development machine)
+put 54.5% of the running scheduler's time in the emulator and 42.9% in
+garbage collection. The emulator allocates on the heap of the process that
+calls it. With a minimum heap of 262,144 words on that process the same
+profile showed 92.3% emulator and no measurable collection.
+
+Paired on the Mac mini, `w1` on the unit, five rounds (`raw/2026-11-30/heap-w1`):
+
+| arm | run, median (range), s | ips, median (range) |
+| --- | ---: | ---: |
+| no floor | 25.4 (24.8 to 28.6) | 982,224 (871,941 to 1,005,071) |
+| 262,144 words | 15.8 (15.6 to 18.4) | 1,580,197 (1,358,224 to 1,600,963) |
+
+The floor's run took 0.55 to 0.72 of the other's in every round, median
+0.63. A floor of 4,194,304 words was tried once on the development machine
+and was not faster than 262,144; it is not measured here. The node was 92 MB
+with the small floor.
+
+## 2026-11-30: smaller facts
+
+- **One clock tick costs the idle guest about 293 instructions.** Native
+  reference, single-user prompt, no key typed: 1,757,139 instructions between
+  cycle 100 M and 200 M, and 3,513,872 between 200 M and 400 M, at 60 ticks
+  per million cycles.
+- **Building the unit**: 1,044 functions at `full` quality, 72.6 s and 5.3 GB
+  peak on the Mac mini; a 10.3 MB file.
+- **Boot time**, one run on the development machine (load 7), unit and the
+  262,144-word floor: machine set up 0.6 s after launch, single-user prompt
+  at 18.7 s, multi-user `login:` at 34.2 s after 43.9 million instructions.
+  Not a gate and not repeated.
+- **The native reference** runs `w1` in about 0.3 s.
+
+## What bit, and is fixed
+
+- **clang ran Binaryen's `wasm-opt` on the linked module** because one was on
+  the PATH. It inlined the instruction loop back into the function that calls
+  `setjmp`, so the tier refused the one function that matters (85,043 IR
+  words, `try_table`). The build passes `--no-wasm-opt`.
+- **`w0` did not use `ADD`**, so the wrong-`ADD` emulator passed it. The
+  program now adds with a carry and branches on it.
+- **A script line starting with `#` was read as a comment**, which dropped
+  every step that waits for the shell prompt. Comments start with `;`.

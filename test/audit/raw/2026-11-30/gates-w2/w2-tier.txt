@@ -1,0 +1,3 @@
+round 1
+w2 tier: ok ok wall_ms=147014 total_ms=147199 ips=514184 unit=none entered=911 reentered=5647
+stop=16 cycles=94396778 instructions=75592266 aborts=46 steps=8/8

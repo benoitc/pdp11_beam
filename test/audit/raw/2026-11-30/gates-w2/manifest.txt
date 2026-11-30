@@ -1,0 +1,11 @@
+date 2026-11-30T14:50:17Z
+host Darwin 27.0.0 arm64
+cpu Apple M5 Pro
+otp 29 erts 17.1.2
+erlang_wasm 0.15.1
+module 36eb489de8cf2943f971ad8f76e1e2ddb21ae3271b2d43aba59901930b4288a4
+unit fd839650f3e73789e5d4295d87412fa84a6eaf9b47be5167c0d46e4a3bd4d12f
+commit dcac436 (git archive, no .git on the host)
+workload w2 rounds 1
+round 1 load 2.58 2.91 2.74
+done

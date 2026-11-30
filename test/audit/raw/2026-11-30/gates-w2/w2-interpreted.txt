@@ -1,0 +1,3 @@
+round 1
+w2 interpreted: ok ok wall_ms=897030 total_ms=897231 ips=84269 unit=none entered=0 reentered=0
+stop=16 cycles=94396778 instructions=75592266 aborts=46 steps=8/8

@@ -1,0 +1,15 @@
+round 1
+w1 interpreted: ok ok wall_ms=375080 total_ms=375390 ips=66585 unit=none entered=0 reentered=0
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 2
+w1 interpreted: ok ok wall_ms=393574 total_ms=393777 ips=63457 unit=none entered=0 reentered=0
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 3
+w1 interpreted: ok ok wall_ms=366944 total_ms=367127 ips=68062 unit=none entered=0 reentered=0
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 4
+w1 interpreted: ok ok wall_ms=355753 total_ms=355924 ips=70203 unit=none entered=0 reentered=0
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 5
+w1 interpreted: ok ok wall_ms=382905 total_ms=383086 ips=65225 unit=none entered=0 reentered=0
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3

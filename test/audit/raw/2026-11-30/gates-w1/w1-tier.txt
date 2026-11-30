@@ -1,0 +1,15 @@
+round 1
+w1 tier: ok ok wall_ms=90688 total_ms=90870 ips=275395 unit=none entered=368 reentered=2001
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 2
+w1 tier: ok ok wall_ms=77827 total_ms=78010 ips=320904 unit=none entered=369 reentered=2006
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 3
+w1 tier: ok ok wall_ms=97243 total_ms=97420 ips=256831 unit=none entered=369 reentered=2006
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 4
+w1 tier: ok ok wall_ms=76701 total_ms=76877 ips=325615 unit=none entered=369 reentered=2006
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+round 5
+w1 tier: ok ok wall_ms=79487 total_ms=79669 ips=314202 unit=none entered=368 reentered=2001
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
