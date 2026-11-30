@@ -1,0 +1,40 @@
+
+70Boot from xp(0,0,0) at 0176700
+: 
+: xp(0,0,0)unix
+Boot: bootdev=05000 bootcsr=0176700
+
+2.11 BSD UNIX #13: Wed May 29 22:05:40 PDT 2019
+    root@w11a:/usr/src/sys/RETRONFPNW
+
+attaching sl
+attaching lo0
+
+phys mem  = 3932160
+avail mem = 3459136
+user mem  = 307200
+
+May 29 22:25:36 init: configure system
+
+dz ? csr 160100 vector 310 interrupt vector wrong.
+lp 0 csr 177514 vector 200 attached
+rk 0 csr 177400 vector 220 attached
+rl 0 csr 174400 vector 160 attached
+tm 0 csr 172520 vector 224 attached
+xp 0 csr 176700 vector 254 attached
+cn 1 csr 176500 vector 300 skipped:  No CSR.
+erase, kill ^U, intr ^C
+# ls /
+.cshrc         .profile.orig  boot           lib            tmp
+.cshrc.orig    .rhosts        break          lost+found     toyset
+.hushlogin     .termcap       dev            m              unix
+.joverc        .tiprc         disklabel      mdec           unixnfp
+.kermrc        README         etc            mkfs           unixold
+.kermrc~       VERSION        genunix        mnt            usr
+.login         VERSION~       home           netnix         var
+.mailrc        a              homerp         sbin           vmunix
+.profile       bin            hostid.core    sys
+# halt
+syncing disks... done
+halting
+

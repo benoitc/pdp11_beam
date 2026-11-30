@@ -1,0 +1,8 @@
+_build/
+_checkouts/
+doc/
+priv/disks/
+priv/pdp11.wasm.unit
+*.beam
+erl_crash.dump
+rebar3.crashdump

@@ -1,0 +1,8 @@
+: 	\r
+# 	\x04
+login: 	root\r
+# 	cd /tmp\r
+# 	echo 'main(){printf("six times seven is %d\\n",6*7);}' >h.c\r
+# 	cc h.c\r
+# 	./a.out\r
+# 	shutdown -h now\r

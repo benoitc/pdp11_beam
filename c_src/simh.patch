@@ -1,0 +1,180 @@
+diff --color -ruN orig/sim/PDP11/pdp11_cpu.c src/sim/PDP11/pdp11_cpu.c
+--- orig/sim/PDP11/pdp11_cpu.c
++++ src/sim/PDP11/pdp11_cpu.c
+@@ -678,10 +678,17 @@
+     NULL, &cpu_set_size, NULL
+     };
+ 
++/* PDP11_HOST: the fetch/decode loop is a function of its own, so that the
++   function calling setjmp holds no part of it. */
++
++static int32 trapea;                                    /* used by setjmp */
++int32 pdp11_abort_count = 0;                            /* aborts taken */
++double pdp11_idle_cycles = 0;                           /* cycles spent waiting */
++static t_stat cpu_loop (void);
++
+ t_stat sim_instr (void)
+ {
+ int abortval, i;
+-volatile int32 trapea;                                  /* used by setjmp */
+ t_stat reason;
+ 
+ /* Restore register state
+@@ -734,6 +741,7 @@
+ 
+ abortval = setjmp (save_env);                           /* set abort hdlr */
+ if (abortval != 0) {
++    pdp11_abort_count = pdp11_abort_count + 1;
+     trap_req = trap_req | abortval;                     /* or in trap flag */
+     if ((trapea > 0) && stop_vecabort)
+         reason = STOP_VECABORT;
+@@ -750,12 +758,32 @@
+         }
+     }
+ 
++if (reason == 0)                                        /* no stop from abort? */
++    reason = cpu_loop ();                               /* run until stop */
++
++/* Simulation halted */
++
++PSW = get_PSW ();
++for (i = 0; i < 6; i++)
++    REGFILE[i][rs] = R[i];
++STACKFILE[cm] = SP;
++saved_PC = PC & 0177777;
++MMR1 = clean_MMR1 (MMR1);                               /* clean up MMR1 */
++pcq_r->qptr = pcq_p;                                    /* update pc q ptr */
++set_r_display (rs, cm);
++return reason;
++}
++
+ /* Main instruction fetch/decode loop
+ 
+    Check for traps or interrupts.  If trap, locate the vector and check
+    for stop condition.  If interrupt, locate the vector.
+ */ 
+ 
++static t_stat cpu_loop (void)
++{
++t_stat reason = 0;
++
+ while (reason == 0)  {
+ 
+     int32 IR, srcspec, srcreg, dstspec, dstreg;
+@@ -853,7 +881,9 @@
+     if (tbit)
+         setTRAP (TRAP_TRC);
+     if (wait_state) {                                   /* wait state? */
++        int32 before = sim_interval;
+         sim_idle (TMR_CLK, TRUE);
++        pdp11_idle_cycles = pdp11_idle_cycles + (before - sim_interval);
+         continue;
+         }
+ 
+@@ -1510,7 +1540,11 @@
+         N = GET_SIGN_W (dst);
+         Z = GET_Z (dst);
+         V = GET_SIGN_W ((~src ^ src2) & (src ^ dst));
++#if defined (PDP11_MUTANT)                                  /* a wrong CPU, to */
++        C = (dst > src);                                /* prove a check fires */
++#else
+         C = (dst < src);
++#endif
+         if (dstreg)
+             R[dstspec] = dst;
+         else PWriteW (dst, last_pa);
+@@ -2163,17 +2197,6 @@
+         break;                                          /* end case 017 */
+         }                                               /* end switch op */
+     }                                                   /* end main loop */
+-
+-/* Simulation halted */
+-
+-PSW = get_PSW ();
+-for (i = 0; i < 6; i++)
+-    REGFILE[i][rs] = R[i];
+-STACKFILE[cm] = SP;
+-saved_PC = PC & 0177777;
+-MMR1 = clean_MMR1 (MMR1);                               /* clean up MMR1 */
+-pcq_r->qptr = pcq_p;                                    /* update pc q ptr */
+-set_r_display (rs, cm);
+ return reason;
+ }
+ 
+diff --color -ruN orig/sim/scp.c src/sim/scp.c
+--- orig/sim/scp.c
++++ src/sim/scp.c
+@@ -5451,3 +5451,7 @@
+     }
+ return;
+ }
++
++#if defined (PDP11_HOST)
++#include "pdp11_front.c"                                /* the host's entry points */
++#endif
+diff --color -ruN orig/sim/sim_console.c src/sim/sim_console.c
+--- orig/sim/sim_console.c
++++ src/sim/sim_console.c
+@@ -1009,6 +1009,15 @@
+ 
+ /* POSIX UNIX routines, from Leendert Van Doorn */
+ 
++#elif defined (PDP11_HOST)
++
++/* Host routines are in pdp11_host.c */
++
++static t_bool sim_os_fd_isatty (int fd)
++{
++return FALSE;
++}
++
+ #else
+ 
+ #include <termios.h>
+diff --color -ruN orig/sim/sim_sock.h src/sim/sim_sock.h
+--- orig/sim/sim_sock.h
++++ src/sim/sim_sock.h
+@@ -50,7 +50,14 @@
+ extern "C" {
+ #endif
+ 
+-#if defined (_WIN32)                                    /* Windows */
++#if defined (PDP11_HOST)                                /* no network */
++#include <stddef.h>
++#include <errno.h>
++#define SOCKET          int
++#define INVALID_SOCKET  ((SOCKET)-1)
++#define SOCKET_ERROR    (-1)
++
++#elif defined (_WIN32)                                  /* Windows */
+ #include <winsock2.h>
+ #include <winerror.h>
+ 
+diff --color -ruN orig/sim/sim_timer.c src/sim/sim_timer.c
+--- orig/sim/sim_timer.c
++++ src/sim/sim_timer.c
+@@ -205,6 +205,13 @@
+ return sim_os_msec () - stime;
+ }
+ 
++#elif defined (PDP11_HOST)
++
++/* Host routines are in pdp11_host.c */
++
++extern t_bool rtc_avail;
++extern int32 pdp11_tick_floor;
++
+ #else
+ 
+ /* UNIX routines */
+@@ -354,6 +361,10 @@
+     rtc_based[tmr] = 1;
+ if (rtc_currd[tmr] <= 0)                                /* never negative or zero! */
+     rtc_currd[tmr] = 1;
++#if defined (PDP11_HOST)
++if (rtc_currd[tmr] < pdp11_tick_floor)                  /* a slow host must not */
++    rtc_currd[tmr] = pdp11_tick_floor;                  /* drown the guest in ticks */
++#endif
+ return rtc_currd[tmr];
+ }
+ 
