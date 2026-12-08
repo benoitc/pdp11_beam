@@ -1,0 +1,10 @@
+round 1 load 13.12 12.26 11.19
+round 2 load 25.21 15.79 12.54
+round 3 load 20.31 15.39 12.49
+round 4 load 15.33 14.64 12.32
+round 5 load 12.69 14.10 12.19
+v0160: scratch copy of commit 28face6, erlang_wasm 0.16.0, unit dbf12446... (the committed unit, rebuilt byte for byte)
+v0220: this repository, branch erlang-wasm-0.22.0, erlang_wasm 0.22.0, unit 0e3a6722...
+same module d495b471..., each with the unit built by its own erlang_wasm
+workload w1, arm "unit 262144", development machine (Apple M4 Pro, 48 GB), OTP 29 erts 17.1.2, busy (load 11 to 25)
+unit build, one each: 0.16.0 147.3 s real, 97.2 s user, 4.6 GB max RSS, 11,337,613 bytes; 0.22.0 71.9 s real, 54.1 s user, 3.7 GB max RSS, 6,405,478 bytes

@@ -1,0 +1,15 @@
+== w0 interpreted load 7.14 12.29 11.64
+w0 interpreted: ok ok wall_ms=10 total_ms=284 ips=52600 unit=none entered=0 reentered=0
+stop=16 cycles=526 instructions=526 aborts=1 steps=0/0
+== w0 unit load 7.14 12.29 11.64
+w0 unit: ok ok wall_ms=1 total_ms=345 ips=526000 unit=ok entered=53 reentered=7
+stop=16 cycles=526 instructions=526 aborts=1 steps=0/0
+== w1 tier load 7.14 12.29 11.64
+w1 tier: ok ok wall_ms=66528 total_ms=67055 ips=375406 unit=none entered=375 reentered=2036
+stop=16 cycles=40171812 instructions=24975028 aborts=9 steps=3/3
+== w2 unit 262144 load 6.18 10.92 11.17
+w2 unit heap=262144: ok ok wall_ms=31119 total_ms=31661 ips=2429135 unit=ok entered=959 reentered=4812
+stop=16 cycles=94396778 instructions=75592266 aborts=46 steps=8/8
+== w2 tier load 5.81 10.37 10.96
+w2 tier: ok ok wall_ms=93208 total_ms=93635 ips=811006 unit=none entered=917 reentered=5677
+stop=16 cycles=94396778 instructions=75592266 aborts=46 steps=8/8

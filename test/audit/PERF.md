@@ -255,3 +255,27 @@ On 0.16.0 the tier compiled 231 functions and the process ran 269: the
 functions that first ran after the tier chose what to compile, which it does
 once, stay interpreted. That is a reading of two counters, not a measured
 cause.
+
+## 2026-12-08: erlang_wasm 0.22.0
+
+The project moved from 0.16.0 to 0.22.0 the day it was released. 0.22.0
+lets compiled code reach a memory that can never change shape directly,
+which is what the module's 16 MiB fixed memory is. Measured on the
+development machine (Apple M4 Pro, OTP 29), busy, load 11 to 25, so these
+times do not compare with the Mac mini's above; the ratio between the two
+versions does. Same module, each version with its own unit:
+
+- **Same answer.** On 0.22.0, `w0` interpreted and on the unit, `w1` on the
+  unit (five runs) and on the tier, `w2` on the unit and on the tier equal
+  the reference (`raw/2026-12-08/v022-modes.txt`).
+- **`w1`, unit, 262,144-word heap floor, five pairs**
+  (`raw/2026-12-08/v022-w1`): 0.16.0 took 13.95 s (13.72 to 15.25), 0.22.0
+  10.46 s (10.35 to 10.62); 0.22.0 took 0.68 to 0.76 of 0.16.0's time in
+  every round, median 0.75, and runs 2,387,441 instructions a second
+  (2,351,919 to 2,413,979).
+- **Building the unit**, one build each: 0.16.0 147 s (97 s of CPU), 4.6 GB
+  peak, an 11.3 MB file; 0.22.0 72 s (54 s of CPU), 3.7 GB peak, a 6.4 MB
+  file. Both compile 1,047 functions and leave out the same 2.
+
+The 0.16.0 unit rebuilt here is byte for byte the one committed on
+2026-11-30, so the baseline is what the project shipped.
