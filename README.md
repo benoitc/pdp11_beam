@@ -30,7 +30,7 @@ make run      # the console is this terminal; Ctrl-] quits
 ```
 
 The first `make run` compiles the emulator ahead of time, once: about a
-minute and 5 GB of memory. Then:
+minute and 4 GB of memory. Then:
 
 ```text
 70Boot from xp(0,0,0) at 0176700

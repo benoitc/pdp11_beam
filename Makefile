@@ -41,7 +41,7 @@ reset-disk: $(DISK)
 	cp -f $(DISK) $(ROOT_DISK)
 	chmod u+w $(ROOT_DISK)
 
-# The emulator's compiled code, built ahead of time: about a minute and 5 GB
+# The emulator's compiled code, built ahead of time: about a minute and 4 GB
 # of memory, once for a version of the module, of erlang_wasm and of OTP.
 # The script leaves a unit that still matches alone, and builds it again
 # after an upgrade of any of the three, which a file's date cannot tell.
