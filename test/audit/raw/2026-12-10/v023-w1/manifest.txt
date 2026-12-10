@@ -1,0 +1,10 @@
+round 1 load 11.31 8.37 6.76
+round 2 load 9.80 8.24 6.76
+round 3 load 7.58 7.85 6.66
+round 4 load 8.26 7.99 6.74
+round 5 load 7.22 7.79 6.70
+v0220: scratch copy of commit 5e5208f, erlang_wasm 0.22.0, unit 0e3a6722...
+v0230: this repository, branch erlang-wasm-0.22.0, erlang_wasm 0.23.0, unit 36f67dab...
+same module d495b471..., each with the unit built by its own erlang_wasm
+workload w1, arm "unit 262144", development machine (Apple M4 Pro, 48 GB), OTP 29.1.3 erts 17.1.2, load 7 to 11
+unit build on 0.23.0, one: 76.8 s real, 55.5 s user, 3.5 GB max RSS, 6,405,478 bytes

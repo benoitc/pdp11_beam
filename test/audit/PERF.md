@@ -279,3 +279,23 @@ versions does. Same module, each version with its own unit:
 
 The 0.16.0 unit rebuilt here is byte for byte the one committed on
 2026-11-30, so the baseline is what the project shipped.
+
+## 2026-12-10: erlang_wasm 0.23.0
+
+The project moved from 0.22.0 to 0.23.0. Nothing in 0.23.0 touches this
+module's path: its new functions build a unit from what requests run, and
+its slower paths are on OTP 29.2, where this machine runs 29.1.3. The unit
+built by 0.22.0 would still load (same ABI), but `make unit` builds it
+again for a new runtime version. Development machine (Apple M4 Pro), load 7
+to 11:
+
+- **Same answer.** On 0.23.0, `w0` interpreted and on the unit, `w1` on the
+  unit (five runs) and on the tier, `w2` on the unit and on the tier equal
+  the reference (`raw/2026-12-10/v023-modes.txt`).
+- **`w1`, unit, 262,144-word heap floor, five pairs**
+  (`raw/2026-12-10/v023-w1`): 0.22.0 took 10.42 s (10.31 to 10.69), 0.23.0
+  10.50 s (10.46 to 10.64); 0.23.0 took 0.98 to 1.02 of 0.22.0's time,
+  median 1.01, which is no change at this load. 0.23.0 runs 2,379,027
+  instructions a second (2,346,615 to 2,388,583).
+- **Building the unit**: 77 s (56 s of CPU), 3.5 GB peak, the same 6.4 MB
+  and 1,047 functions as on 0.22.0.
